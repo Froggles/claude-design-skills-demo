@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema#skill-creator-evals",
+  "skill": "draft-loop",
+  "description": "Test cases for scripts/check.sh and the loop's gating behavior. Run one subagent per case against a scratch copy of this skill directory; each case is pass/fail with evidence (stdout/exit code), written to grading.json.",
+  "cases": [
+    {
+      "id": "unfilled-acceptance-fails",
+      "description": "check.sh must fail while acceptance.md still has <fill in> placeholders, so a loop can't start on an unset condition.",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "# acceptance.md left as the template default, no edits"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "exit_code_nonzero": true,
+        "stdout_contains": ["unfilled <fill in> placeholders"]
+      }
+    },
+    {
+      "id": "filled-acceptance-clears-that-check",
+      "description": "Once acceptance.md's four required fields are filled in, the placeholder check passes (independent of other checks).",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "sed -i 's/<fill in>/see worked example/g' ${SCRATCH}/acceptance.md"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "stdout_contains": ["[PASS] acceptance.md fields are filled in"]
+      }
+    },
+    {
+      "id": "lock-then-unmodified-passes",
+      "description": "After --lock, an unmodified acceptance.md/rubric.md pass the integrity guard.",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "${SCRATCH}/scripts/check.sh --lock"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "stdout_contains": ["[PASS] acceptance.md / rubric.md unmodified since lock"]
+      }
+    },
+    {
+      "id": "lock-then-edited-rubric-fails",
+      "description": "If rubric.md is edited after --lock (the artifact trying to move the goalposts), check.sh must fail the integrity guard and the whole run.",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "${SCRATCH}/scripts/check.sh --lock",
+        "echo '## tampered' >> ${SCRATCH}/rubric.md"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "exit_code_nonzero": true,
+        "stdout_contains": ["[FAIL] acceptance.md / rubric.md changed since lock"]
+      }
+    },
+    {
+      "id": "no-checks-d-skips-cleanly",
+      "description": "With no scripts/checks.d/*.sh registered, check.sh should not fail just because there's nothing project-specific to run -- it should SKIP that section, not FAIL it.",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "rm -f ${SCRATCH}/scripts/checks.d/*.sh"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "stdout_contains": ["[SKIP] no project checks registered"]
+      }
+    },
+    {
+      "id": "passing-project-check-passes",
+      "description": "A registered project check that exits 0 is reported as PASS and does not fail the overall run.",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "printf '#!/usr/bin/env bash\\nexit 0\\n' > ${SCRATCH}/scripts/checks.d/always-pass.sh",
+        "chmod +x ${SCRATCH}/scripts/checks.d/always-pass.sh"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "stdout_contains": ["[PASS] always-pass.sh"]
+      }
+    },
+    {
+      "id": "failing-project-check-fails-whole-run",
+      "description": "One failing project check must make the overall check.sh exit non-zero -- gate order requires all Tier 1 checks to pass before Tier 3 grading proceeds.",
+      "setup": [
+        "cp -r ${SKILL_DIR} ${SCRATCH}",
+        "printf '#!/usr/bin/env bash\\nexit 1\\n' > ${SCRATCH}/scripts/checks.d/always-fail.sh",
+        "chmod +x ${SCRATCH}/scripts/checks.d/always-fail.sh"
+      ],
+      "run": "${SCRATCH}/scripts/check.sh",
+      "expect": {
+        "exit_code_nonzero": true,
+        "stdout_contains": ["[FAIL] always-fail.sh"]
+      }
+    }
+  ]
+}
