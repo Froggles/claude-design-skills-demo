@@ -1,0 +1,21 @@
+name: draft-loop CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.claude/skills/draft-loop/**'
+      - '.github/workflows/draft-loop-ci.yml'
+  pull_request:
+    paths:
+      - '.claude/skills/draft-loop/**'
+      - '.github/workflows/draft-loop-ci.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run scripts/check.sh eval suite
+        run: python3 .claude/skills/draft-loop/evals/run_evals.py

@@ -1,0 +1,34 @@
+{
+  "skill": "draft-loop",
+  "description": "Config for measuring whether draft-loop actually helps, per SKILL.md Step 7. Run with-skill vs without-skill on the same task set in fresh sessions; a skill that doesn't beat a single pass on its own eval set is ceremony, not a system.",
+  "metrics": ["pass_rate", "wall_clock_seconds", "tokens_total", "iterations_to_pass"],
+  "conditions": [
+    {
+      "id": "without_skill",
+      "description": "Baseline: give the model the task and acceptance.md's END_STATE only, no draft-loop orchestration, single pass.",
+      "invoke_skill": false
+    },
+    {
+      "id": "with_skill",
+      "description": "Full draft-loop: SKILL.md orchestration, evals/evals.json cases as the task set.",
+      "invoke_skill": true
+    }
+  ],
+  "task_set": "evals/evals.json",
+  "runs_per_condition": 3,
+  "fresh_session_required": true,
+  "notes": [
+    "Run in a fresh session per the with/without comparison -- leftover context from authoring the skill masks gaps in the written instructions.",
+    "For a skill edit (not a from-scratch comparison), use the blind A/B mode below instead of the with/without split."
+  ],
+  "blind_ab": {
+    "description": "Compare two versions of this skill (e.g. before/after an edit to rubric.md) blind, so an edit is confirmed as an improvement before it's committed.",
+    "variant_a": "current committed SKILL.md + supporting files",
+    "variant_b": "candidate edit, same task set",
+    "judge": "independent, fresh-context, does not know which variant produced which output"
+  },
+  "pass_criteria": {
+    "with_skill_pass_rate_gte": "without_skill_pass_rate",
+    "note": "with_skill must not have a lower pass rate than without_skill to justify the extra cost; if tokens_total for with_skill is materially higher with no pass_rate gain, prefer the single-pass baseline per SKILL.md's 'When not to build a loop'."
+  }
+}
